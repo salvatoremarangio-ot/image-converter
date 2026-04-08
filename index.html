@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Convertitore Immagini in WebP - Risparmio Garantito</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .drop-zone { border: 2px dashed #cbd5e1; transition: all 0.3s ease; }
+        .drop-zone.drag-over { border-color: #3b82f6; background-color: #eff6ff; }
+        .file-card { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-900">
+
+    <div class="max-w-4xl mx-auto py-12 px-4">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-extrabold text-slate-900 mb-2">Convertitore PNG/JPG → WebP</h1>
+            <p class="text-slate-600">Ottimizza le tue immagini PNG e JPG e scopri quanto spazio puoi risparmiare.</p>
+        </header>
+
+        <!-- Tool Container -->
+        <div class="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+            
+            <!-- Settings -->
+            <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-6">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Qualità WebP: <span id="quality-val">80</span>%</label>
+                    <input type="range" id="quality" min="1" max="100" value="80" 
+                           class="w-full md:w-64 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                </div>
+                <div class="text-right">
+                    <p class="text-xs text-slate-500 italic">Conversione locale: i tuoi dati non lasciano mai il computer.</p>
+                </div>
+            </div>
+
+            <!-- Drop Zone -->
+            <div id="drop-zone" class="drop-zone rounded-xl p-10 text-center cursor-pointer mb-8">
+                <input type="file" id="file-input" multiple accept="image/png, image/jpeg" class="hidden">
+                <div class="flex flex-col items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-slate-400 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                    <p class="text-lg font-medium text-slate-700">Trascina qui i tuoi PNG/JPG o clicca per selezionarli</p>
+                    <p class="text-sm text-slate-400 mt-1">Supporta caricamenti multipli (PNG, JPG, JPEG)</p>
+                </div>
+            </div>
+
+            <!-- Stats Summary (Hidden initially) -->
+            <div id="stats-summary" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <div class="bg-blue-50 p-4 rounded-xl text-center">
+                    <p class="text-xs font-semibold text-blue-600 uppercase tracking-wider mb-1">Totale Originale</p>
+                    <p id="total-old" class="text-2xl font-bold text-slate-800">0 KB</p>
+                </div>
+                <div class="bg-indigo-50 p-4 rounded-xl text-center">
+                    <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-1">Totale WebP</p>
+                    <p id="total-new" class="text-2xl font-bold text-slate-800">0 KB</p>
+                </div>
+                <div class="bg-emerald-50 p-4 rounded-xl text-center border border-emerald-100">
+                    <p class="text-xs font-semibold text-emerald-600 uppercase tracking-wider mb-1">Risparmio Medio</p>
+                    <p id="total-savings" class="text-2xl font-bold text-emerald-600">0%</p>
+                </div>
+            </div>
+
+            <!-- Files List -->
+            <div id="files-list" class="space-y-4">
+                <!-- File items will be injected here -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="text-center py-12 text-slate-400">
+                <p>Nessun file caricato.</p>
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-8 text-center text-slate-400 text-sm">
+            Creato per conversioni veloci e ottimizzazione web. Supporta PNG e JPEG.
+        </footer>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const filesList = document.getElementById('files-list');
+        const emptyState = document.getElementById('empty-state');
+        const qualityInput = document.getElementById('quality');
+        const qualityVal = document.getElementById('quality-val');
+        
+        const totalOldDisplay = document.getElementById('total-old');
+        const totalNewDisplay = document.getElementById('total-new');
+        const totalSavingsDisplay = document.getElementById('total-savings');
+        const statsSummary = document.getElementById('stats-summary');
+
+        let totalOldSize = 0;
+        let totalNewSize = 0;
+        let fileCount = 0;
+
+        // Aggiorna l'etichetta della qualità
+        qualityInput.addEventListener('input', () => {
+            qualityVal.textContent = qualityInput.value;
+        });
+
+        // Click per caricare
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        // Listener Drag and Drop
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', () => {
+            handleFiles(fileInput.files);
+        });
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        async function handleFiles(files) {
+            if (files.length === 0) return;
+            
+            const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+
+            for (const file of files) {
+                if (!allowedTypes.includes(file.type)) continue;
+                await convertFile(file);
+            }
+        }
+
+        function convertFile(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0);
+
+                        const quality = qualityInput.value / 100;
+                        const webpDataUrl = canvas.toDataURL('image/webp', quality);
+                        
+                        // Calcola dimensione WebP dal dataURL base64
+                        const head = 'data:image/webp;base64,';
+                        const imgSize = Math.round((webpDataUrl.length - head.length) * 3 / 4);
+                        
+                        addFileToList(file.name, file.size, imgSize, webpDataUrl);
+                        resolve();
+                    };
+                };
+            });
+        }
+
+        function addFileToList(name, oldSize, newSize, url) {
+            emptyState.classList.add('hidden');
+            statsSummary.classList.remove('hidden');
+
+            const savings = ((oldSize - newSize) / oldSize * 100).toFixed(1);
+            const isSaving = newSize < oldSize;
+            
+            totalOldSize += oldSize;
+            totalNewSize += newSize;
+            fileCount++;
+            updateGlobalStats();
+
+            // Rinomina il file per il download
+            const newName = name.replace(/\.(png|jpg|jpeg)$/i, '.webp');
+
+            const card = document.createElement('div');
+            card.className = "file-card bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4 transition-all hover:border-slate-300";
+            
+            card.innerHTML = `
+                <div class="flex items-center gap-4 flex-1 overflow-hidden">
+                    <div class="bg-white p-1 rounded border border-slate-200 shrink-0">
+                        <img src="${url}" class="h-12 w-12 object-cover rounded" alt="preview">
+                    </div>
+                    <div class="overflow-hidden">
+                        <p class="font-semibold text-slate-800 truncate" title="${name}">${name}</p>
+                        <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                            <span>Originale: ${formatBytes(oldSize)}</span>
+                            <span>WebP: ${formatBytes(newSize)}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-3 shrink-0">
+                    <div class="text-right hidden sm:block">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${isSaving ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                            ${isSaving ? 'Risparmio: ' + savings + '%' : 'Aumento: ' + Math.abs(savings) + '%'}
+                        </span>
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="${url}" download="${newName}" 
+                           class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition shadow-sm">
+                            Scarica
+                        </a>
+                        <button class="remove-btn p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition" title="Rimuovi">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // Gestione rimozione
+            card.querySelector('.remove-btn').addEventListener('click', () => {
+                totalOldSize -= oldSize;
+                totalNewSize -= newSize;
+                fileCount--;
+                card.remove();
+                updateGlobalStats();
+                
+                if (fileCount === 0) {
+                    emptyState.classList.remove('hidden');
+                    statsSummary.classList.add('hidden');
+                }
+            });
+
+            filesList.prepend(card);
+        }
+
+        function updateGlobalStats() {
+            totalOldDisplay.textContent = formatBytes(Math.max(0, totalOldSize));
+            totalNewDisplay.textContent = formatBytes(Math.max(0, totalNewSize));
+            
+            let globalSavings = 0;
+            if (totalOldSize > 0) {
+                globalSavings = ((totalOldSize - totalNewSize) / totalOldSize * 100).toFixed(1);
+            }
+            
+            totalSavingsDisplay.textContent = globalSavings + '%';
+            
+            if (totalOldSize > totalNewSize) {
+                totalSavingsDisplay.className = "text-2xl font-bold text-emerald-600";
+            } else if (totalOldSize === totalNewSize) {
+                totalSavingsDisplay.className = "text-2xl font-bold text-slate-800";
+            } else {
+                totalSavingsDisplay.className = "text-2xl font-bold text-amber-600";
+            }
+        }
+    </script>
+</body>
+</html>
